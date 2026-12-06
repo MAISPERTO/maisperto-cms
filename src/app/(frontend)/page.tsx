@@ -6,9 +6,11 @@ import React from 'react'
 import config from '@/payload.config'
 import './styles.css'
 
+export const dynamic = 'force-dynamic'
+
 function extractStateUf(hostHeader: string | null): string | null {
   if (!hostHeader) return null
-  const hostname = hostHeader.split(':')[0].toLowerCase()
+  const hostname = hostHeader.split(',')[0].trim().split(':')[0].toLowerCase()
   const parts = hostname.split('.')
 
   // Ex: rs.maisperto.com.br -> parts[0] = 'rs'
@@ -23,14 +25,20 @@ export default async function HomePage() {
   const payloadConfig = await config
   const payload = await getPayload({ config: payloadConfig })
 
-  const uf = extractStateUf(headers.get('host'))
+  const rawHost = headers.get('x-forwarded-host') || headers.get('host')
+  const uf = extractStateUf(rawHost)
 
   if (uf) {
     const result = await payload.find({
       collection: 'states',
       where: {
         and: [
-          { uf: { equals: uf } },
+          {
+            or: [
+              { uf: { equals: uf } },
+              { uf: { equals: uf.toUpperCase() } },
+            ],
+          },
           { active: { equals: true } },
         ],
       },
@@ -91,7 +99,7 @@ export default async function HomePage() {
       <div className="content">
         <h1>MAISPERTO CMS</h1>
         <p>
-          <a href={payloadConfig.routes.admin}>Aceder ao Painel Admin</a>
+          <a href={payloadConfig.routes.admin}>Acessar Painel Admin</a>
         </p>
       </div>
     </div>
